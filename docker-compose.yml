@@ -1,0 +1,52 @@
+# Two ways to run:
+#   docker compose up --build            -> sqlite (default, zero setup)
+#   docker compose --profile pg up -d    -> postgres (enables schema-per-tool)
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    environment:
+      DEPLOYMENT_PROFILE: ${DEPLOYMENT_PROFILE:-local-demo}
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:///./data/dev.db}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-not-a-real-secret-0000000000}
+      RBAC_STRICT_LOCAL: "true"
+      CORS_ORIGINS: '["http://localhost:5173"]'
+    volumes:
+      - backend_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    profiles: ["pg"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: baseplate
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 5
+
+volumes:
+  backend_data:
+  pg_data:

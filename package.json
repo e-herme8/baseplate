@@ -1,0 +1,15 @@
+{
+  "name": "baseplate",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/frontend",
+    "packages/shared-interfaces"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @baseplate/frontend",
+    "build": "npm run build --workspace @baseplate/frontend",
+    "preview": "npm run preview --workspace @baseplate/frontend",
+    "typecheck": "npm run typecheck --workspace @baseplate/frontend"
+  }
+}

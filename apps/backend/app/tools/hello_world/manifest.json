@@ -1,0 +1,41 @@
+{
+  "id": "hello-world",
+  "name": "Hello World",
+  "description": "Smallest possible tool: proves routing, RBAC and the generic UI work.",
+  "version": "1.0.0",
+  "icon": "sparkles",
+  "author": "Your Team",
+  "requiresPlatform": "0.1.0",
+  "tags": ["demo"],
+  "permissions": [
+    { "id": "hello-world:read", "name": "Use Hello World", "description": "Call /greet" },
+    { "id": "hello-world:admin", "name": "Hello World Admin", "description": "Call /secret" }
+  ],
+  "apiEndpoints": [
+    {
+      "id": "greet",
+      "method": "GET",
+      "path": "/greet",
+      "description": "Say hello",
+      "requiredPermissions": ["hello-world:read"]
+    },
+    {
+      "id": "secret",
+      "method": "GET",
+      "path": "/secret",
+      "description": "Admin-only diagnostic",
+      "requiredPermissions": ["hello-world:admin"]
+    }
+  ],
+  "frontendPages": [
+    {
+      "id": "home",
+      "route": "/",
+      "label": "Hello World",
+      "description": "Greeting + RBAC demo",
+      "icon": "sparkles",
+      "showInNav": true,
+      "requiredPermissions": ["hello-world:read"]
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+:root {
+  /* Design tokens — components reference roles, not hex values. Swap this block
+     to rebrand the whole surface (this is the `ap-*` layer idea, simplified). */
+  --ink-900: #0a2344;
+  --ink-800: #12294d;
+  --ink-700: #1a2a4a;
+  --ink-600: #3b1d4a;
+  --accent: #fd0363;
+  --accent-soft: #cc095d;
+  --accent-deep: #9c1057;
+  --text: #eef2f8;
+  --text-dim: #a9b6cc;
+  --ok: #35d07f;
+  --warn: #ffb020;
+  --radius: 12px;
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: radial-gradient(1200px 600px at 10% -10%, var(--ink-600), transparent),
+    var(--ink-900);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+a { color: var(--accent); text-decoration: none; }
+
+.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+
+.nav {
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brand { font-weight: 700; letter-spacing: -0.02em; font-size: 16px; margin-bottom: 4px; }
+.brand span { color: var(--accent); }
+.nav-sub { font-size: 11px; color: var(--text-dim); margin-bottom: 18px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 8px;
+  color: var(--text); font-size: 14px;
+}
+.nav-item:hover { background: rgba(255, 255, 255, 0.05); }
+.nav-item.active { background: var(--ink-700); border: 1px solid rgba(253, 3, 99, 0.35); }
+.nav-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: 0.8; }
+
+.main { padding: 28px 32px 60px; max-width: 1080px; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 16px; }
+
+h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
+h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: -0.01em; }
+.muted { color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text-dim);
+  font-family: var(--mono);
+}
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+
+.card {
+  background: var(--ink-700);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.card.link { transition: border-color 0.15s, transform 0.15s; }
+.card.link:hover { border-color: rgba(253, 3, 99, 0.5); transform: translateY(-1px); }
+
+.btn {
+  font: inherit; font-size: 13px; cursor: pointer;
+  background: var(--accent); color: #fff; border: none;
+  padding: 9px 16px; border-radius: 8px; font-weight: 600;
+}
+.btn:hover { background: var(--accent-soft); }
+.btn.ghost { background: transparent; border: 1px solid rgba(255, 255, 255, 0.16); color: var(--text); }
+.btn.ghost:hover { background: rgba(255, 255, 255, 0.06); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+input, select {
+  font: inherit; font-size: 13px; padding: 8px 11px;
+  background: var(--ink-800); color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px;
+}
+
+pre {
+  font-family: var(--mono); font-size: 12px; line-height: 1.5;
+  background: var(--ink-900); border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px; padding: 12px; overflow: auto; max-height: 320px;
+  margin: 10px 0 0;
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+th { color: var(--text-dim); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.status-200, .status-201 { color: var(--ok); }
+.status-403, .status-401, .status-404 { color: var(--warn); }
+
+.login-wrap { display: grid; place-items: center; min-height: 100vh; }
+.login-card { width: 340px; }

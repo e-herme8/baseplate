@@ -1,0 +1,66 @@
+{
+  "id": "notes",
+  "name": "Notes",
+  "description": "Persistence example: a tool that owns its own schema and CRUD routes.",
+  "version": "1.0.0",
+  "icon": "sticky-note",
+  "author": "Your Team",
+  "requiresPlatform": "0.1.0",
+  "databaseSchema": "notes",
+  "tags": ["demo", "data"],
+  "permissions": [
+    { "id": "notes:read", "name": "Read Notes", "description": "List and read notes" },
+    { "id": "notes:write", "name": "Write Notes", "description": "Create and delete notes" }
+  ],
+  "apiEndpoints": [
+    {
+      "id": "list-notes",
+      "method": "GET",
+      "path": "/notes",
+      "description": "List notes",
+      "requiredPermissions": ["notes:read"]
+    },
+    {
+      "id": "create-note",
+      "method": "POST",
+      "path": "/notes",
+      "description": "Create a note",
+      "requiredPermissions": ["notes:write"]
+    },
+    {
+      "id": "get-note",
+      "method": "GET",
+      "path": "/notes/{note_id}",
+      "description": "Read one note",
+      "requiredPermissions": ["notes:read"]
+    },
+    {
+      "id": "delete-note",
+      "method": "DELETE",
+      "path": "/notes/{note_id}",
+      "description": "Soft-delete a note",
+      "requiredPermissions": ["notes:write"]
+    }
+  ],
+  "frontendPages": [
+    {
+      "id": "list",
+      "route": "/",
+      "label": "Notes",
+      "description": "Browse notes",
+      "icon": "sticky-note",
+      "showInNav": true,
+      "requiredPermissions": ["notes:read"]
+    },
+    {
+      "id": "new",
+      "route": "/new",
+      "label": "New Note",
+      "description": "Create a note",
+      "icon": "plus",
+      "showInNav": true,
+      "requiredPermissions": ["notes:write"]
+    }
+  ],
+  "maxDbConnections": 5
+}

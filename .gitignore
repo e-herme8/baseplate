@@ -1,0 +1,17 @@
+# deps
+node_modules/
+.venv/
+dist/
+
+# runtime
+data/
+*.db
+*.db-journal
+.env
+
+# tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store

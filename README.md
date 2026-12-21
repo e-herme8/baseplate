@@ -181,6 +181,26 @@ class FilterRowsStep(StepType):
 formula from the browser cannot import, index or call out. Supported:
 `{column}` refs, `+ - * / ^`, comparisons, `ROUND / ABS / MIN / MAX / IF / SUM`.
 
+**Preview at every stage**
+
+Selecting a node opens a spreadsheet pane under the canvas — column letters,
+row numbers, typed cells, pagination, and a draggable splitter so you can give
+the grid most of the screen. Two modes:
+
+- **Step output** — what that node produced, including every output port
+  (`validate` exposes `data` *and* `report`).
+- **Workbook** — the source `.xlsx` with a tab per sheet (`Sales 74`,
+  `Targets 4`, `Products 3`), which is how you keep cross-sheet dependencies
+  visible while looking at the node that consumes them.
+
+**Live formulas on export**
+
+`formula` nodes record lineage (`derived_columns`), which travels down the DAG
+and reaches the exporter. Exported workbooks get a `<sheet> (live)` tab where
+those cells are real Excel formulas — `=ROUND(((B2/D2)*100),1)` — so editing an
+input cell recalculates the result in Excel instead of showing a dead number.
+Aggregations still export as values; that limitation is deliberate and visible.
+
 **Try the demo**
 
 ```bash

@@ -23,7 +23,7 @@ export default function Login() {
     <div className="login-wrap">
       <div className="card login-card">
         <h1 style={{ fontSize: 20 }}>
-          Launch<span style={{ color: 'var(--accent)' }}>pad</span>
+          Base<span style={{ color: 'var(--accent)' }}>plate</span>
         </h1>
         <p className="muted" style={{ marginTop: 0 }}>
           Pick a demo identity. Each one holds different permissions, so the

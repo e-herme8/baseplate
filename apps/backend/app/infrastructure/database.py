@@ -79,7 +79,13 @@ DEMO_USERS = [
         "username": "analyst",
         "password": "analyst",
         "roles": ["member"],
-        "permissions": ["hello-world:read", "notes:read", "notes:write"],
+        "permissions": [
+            "hello-world:read",
+            "notes:read",
+            "notes:write",
+            "excel-flow:read",
+            "excel-flow:write",
+        ],
     },
     {
         "username": "viewer",
@@ -99,6 +105,8 @@ async def init_db() -> None:
     """
     import importlib
     from pathlib import Path
+
+    import app.engine.models  # noqa: F401 - engine tables must exist before create_all
 
     tools_dir = Path(__file__).resolve().parent.parent / "tools"
     for tool_dir in sorted(p for p in tools_dir.iterdir() if p.is_dir()):

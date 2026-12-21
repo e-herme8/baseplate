@@ -31,6 +31,11 @@ async def lifespan(app: FastAPI):
 
     await init_db()
 
+    # Workflow node catalog must exist before any tool router serves it.
+    from app.engine.registry import register_builtin_step_types
+
+    register_builtin_step_types()
+
     registry = ToolRegistry()
     app.state.tool_registry = registry
     for manifest in await discover_tools():

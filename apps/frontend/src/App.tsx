@@ -1,16 +1,32 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import type { ComponentType } from 'react'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { useMe, useRegistry } from './api/hooks'
 import type { ToolManifest } from '@baseplate/shared-interfaces'
 import Login from './Login'
 import Home from './Home'
 import ToolPage from './ToolPage'
+import ExcelFlowPage from './flow/ExcelFlowPage'
+
+/**
+ * Custom tool UIs. Tools without an entry here fall back to the generic
+ * manifest-driven <ToolPage>, which already renders pages + an API console.
+ */
+const CUSTOM_TOOL_UI: Record<string, ComponentType> = {
+  'excel-flow': ExcelFlowPage,
+}
+
+function ToolRoute() {
+  const { toolId } = useParams()
+  const Custom = toolId ? CUSTOM_TOOL_UI[toolId] : undefined
+  return Custom ? <Custom /> : <ToolPage />
+}
 
 function Shell({ user, tools }: { user: { username: string; roles: string[] }; tools: ToolManifest[] }) {
   return (
     <div className="shell">
       <aside className="nav">
         <div className="brand">
-          Launch<span>pad</span>
+          Base<span>plate</span>
         </div>
         <div className="nav-sub">Platform shell</div>
 
@@ -36,7 +52,7 @@ function Shell({ user, tools }: { user: { username: string; roles: string[] }; t
       <main className="main">
         <Routes>
           <Route path="/" element={<Home tools={tools} />} />
-          <Route path="/t/:toolId" element={<ToolPage />} />
+          <Route path="/t/:toolId" element={<ToolRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

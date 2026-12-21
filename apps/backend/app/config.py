@@ -32,6 +32,9 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
+    # Uploaded workbooks and generated exports.
+    FILES_DIR: str = "data/uploads"
+
     # Enforce manifest RBAC even in local-demo (default on: it is the lesson).
     RBAC_STRICT_LOCAL: bool = True
     TOOL_SIGNING_PUBLIC_KEY: str = ""

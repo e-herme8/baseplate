@@ -96,6 +96,11 @@ GET /api/tools/notes/notes
 | `app/main.py` | Lifespan: db → discover → register → **mount loop**. |
 | `app/tools/hello_world/` | Smallest tool: routing + RBAC proof. |
 | `app/tools/notes/` | Persistence tool: own table, CRUD, soft delete. |
+| `app/engine/base.py` | `StepType` ABC — what a node must declare (ports, config, execute). |
+| `app/engine/resolver.py` | Kahn topological sort, cycle detection, downstream traversal. |
+| `app/engine/executor.py` | Runs the DAG, skips unchanged branches, cascades staleness. |
+| `app/engine/excel_io.py` | The only file that knows openpyxl; read sheets → rows, rows → xlsx. |
+| `app/tools/excel_flow/` | The node tool: canvas API + demo fixture. |
 | `scripts/create_tool.py` | Scaffolder — the only build step a team needs. |
 | `apps/frontend/src/Home.tsx` | Overview page driven by the registry. |
 | `apps/frontend/src/ToolPage.tsx` | **Generic tool page**: pages + API console from the manifest. |
@@ -132,6 +137,73 @@ That is the difference between "we remembered to add a decorator" and
 "it is structurally impossible to forget".
 
 ---
+
+## Excel Flow — the node engine
+
+The second half of the platform: a **DAG of nodes over a spreadsheet**. Same
+provider pattern as a tool (it is one, `excel-flow`), but the value is the
+engine underneath.
+
+```
+load_excel ─▶ filter_rows ─▶ formula ─▶ aggregate ─▶ join ─▶ formula ─▶ validate ─▶ export_excel
+                                   (load_targets ┘)
+```
+
+**13 node types**: `load_excel`, `manual_entry`, `filter_rows`, `sort_dedupe`,
+`top_n`, `join`, `union`, `aggregate`, `pivot`, `formula`, `ai_classify`,
+`validate`, `export_excel`.
+
+Three behaviours make it a workflow engine rather than a script:
+
+1. **Incremental re-runs.** Every step stores a checksum of *config + upstream
+   output checksums*. Unchanged branches report `skipped` — editing one node
+   does not re-run the DAG.
+2. **Cascade staleness.** `PATCH` a node's config and the executor marks every
+   downstream node `stale`, so the canvas shows what needs re-running.
+3. **Named ports.** Edges bind `output_key → input_key`, which is how `join`
+   takes two upstream tables and `validate` emits both `data` and `report`.
+
+Node contracts are tiny, which is why 13 of them fit in four files:
+
+```python
+class FilterRowsStep(StepType):
+    type_id = "filter_rows"
+    input_schema  = {"data": InputSpec("data", "Rows")}
+    output_schema = {"data": OutputSpec("data", "Filtered", "table")}
+    config_schema = {...}          # JSON Schema, validated on save
+
+    async def execute(self, ctx):   # ctx.table("data") -> list[dict]
+        ...
+        return {"data": StepOutput("data", "table", rows, len(rows))}
+```
+
+**Formulas** are parsed with `ast` and a node whitelist — never `eval()` — so a
+formula from the browser cannot import, index or call out. Supported:
+`{column}` refs, `+ - * / ^`, comparisons, `ROUND / ABS / MIN / MAX / IF / SUM`.
+
+**Try the demo**
+
+```bash
+make dev
+# sign in as analyst -> Excel Flow -> "demo" -> ▶ Run
+```
+
+It loads `samples/demo-sales.xlsx` (74 orders, 3 sheets), drops zero-unit rows,
+computes revenue, aggregates by region, joins half-year targets, computes
+attainment, validates and writes a formatted workbook you can download.
+
+Expected output:
+
+| region | revenue | orders | target | attainment |
+|---|---|---|---|---|
+| East | 8,793.88 | 18 | 8,400 | 104.7% |
+| North | 8,320.78 | 18 | 8,900 | 93.5% |
+| South | 9,168.83 | 18 | 9,600 | 95.5% |
+| West | 8,311.93 | 18 | 9,000 | 92.4% |
+
+The demo workbook ships in `apps/backend/samples/demo-sales.xlsx` — open it in
+Excel, edit real numbers, upload it through the canvas, re-run. The DAG does not
+care where the rows came from.
 
 ## SQLite vs Postgres
 

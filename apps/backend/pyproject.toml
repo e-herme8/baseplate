@@ -12,6 +12,8 @@ dependencies = [
     "aiosqlite>=0.20",
     "asyncpg>=0.29",
     "pyjwt>=2.8",
+    "openpyxl>=3.1.5",
+    "python-multipart>=0.0.37",
 ]
 
 [dependency-groups]

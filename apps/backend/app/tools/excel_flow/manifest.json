@@ -1,0 +1,46 @@
+{
+  "id": "excel-flow",
+  "name": "Excel Flow",
+  "description": "Build a node graph over your Excel workbook: load sheets, filter, compute, aggregate, pivot, join, validate and export — with incremental re-runs.",
+  "version": "0.1.0",
+  "icon": "workflow",
+  "author": "Your Team",
+  "requiresPlatform": "0.1.0",
+  "databaseSchema": "workflow",
+  "tags": ["data", "demo"],
+  "permissions": [
+    { "id": "excel-flow:read", "name": "View Flows", "description": "List and inspect workflows" },
+    { "id": "excel-flow:write", "name": "Edit Flows", "description": "Create, edit and run workflows" }
+  ],
+  "apiEndpoints": [
+    { "id": "list", "method": "GET", "path": "/workpapers", "description": "List workflows", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "create", "method": "POST", "path": "/workpapers", "description": "Create a workflow", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "get", "method": "GET", "path": "/workpapers/{wp_id}", "description": "Workflow with steps and edges", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "delete", "method": "DELETE", "path": "/workpapers/{wp_id}", "description": "Delete a workflow", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "add-step", "method": "POST", "path": "/workpapers/{wp_id}/steps", "description": "Add a node", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "patch-step", "method": "PATCH", "path": "/workpapers/{wp_id}/steps/{step_id}", "description": "Edit a node's config or position", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "delete-step", "method": "DELETE", "path": "/workpapers/{wp_id}/steps/{step_id}", "description": "Remove a node", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "add-edge", "method": "POST", "path": "/workpapers/{wp_id}/edges", "description": "Connect two nodes", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "delete-edge", "method": "DELETE", "path": "/workpapers/{wp_id}/edges/{edge_id}", "description": "Disconnect nodes", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "run", "method": "POST", "path": "/workpapers/{wp_id}/run", "description": "Run the whole DAG", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "run-step", "method": "POST", "path": "/workpapers/{wp_id}/steps/{step_id}/run", "description": "Run one node and cascade", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "step-output", "method": "GET", "path": "/workpapers/{wp_id}/steps/{step_id}/output", "description": "Preview a node's output rows", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "upload", "method": "POST", "path": "/workpapers/{wp_id}/upload", "description": "Upload an xlsx/csv into the flow", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "export", "method": "GET", "path": "/workpapers/{wp_id}/export", "description": "Download results as xlsx", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "catalog", "method": "GET", "path": "/step-types", "description": "Node catalog for the palette", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "demo", "method": "POST", "path": "/demo", "description": "Create the demo workflow", "requiredPermissions": ["excel-flow:write"] },
+    { "id": "demo-file", "method": "GET", "path": "/demo/workbook", "description": "Download the demo Excel file", "requiredPermissions": ["excel-flow:read"] }
+  ],
+  "frontendPages": [
+    {
+      "id": "canvas",
+      "route": "/",
+      "label": "Flow Builder",
+      "description": "Node canvas over your Excel workbook",
+      "icon": "workflow",
+      "showInNav": true,
+      "requiredPermissions": ["excel-flow:read"]
+    }
+  ],
+  "maxDbConnections": 5
+}

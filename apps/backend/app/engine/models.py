@@ -88,6 +88,9 @@ class StepOutputRow(Base):
     data: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     row_count: Mapped[int] = mapped_column(Integer, default=0)
     checksum: Mapped[str] = mapped_column(String(64), default="")
+    # Lineage: which columns were computed from a formula, and how. Lets the
+    # exporter write live Excel formulas instead of dead values.
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     step: Mapped[Step] = relationship(back_populates="outputs")

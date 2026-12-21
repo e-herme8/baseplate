@@ -424,6 +424,61 @@ async def step_output(
 
 
 # ── files ────────────────────────────────────────────────────────────────────
+@router.get("/workpapers/{wp_id}/workbook")
+async def workbook_view(
+    wp_id: str,
+    file_ref: Optional[str] = Query(default=None),
+    sheet: Optional[str] = Query(default=None),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=200, ge=1, le=2000),
+    db: AsyncSession = Depends(get_db),
+):
+    """All sheets of a workbook, one tab at a time — for multi-sheet workbooks.
+
+    Cross-sheet flows are the normal case (Sales + Targets + Products), so the
+    preview shows the source workbook as a workbook, not as one node's output.
+    """
+    wp = await _get_wp(db, wp_id)
+
+    ref = file_ref
+    if not ref:
+        for step in sorted(wp.steps, key=lambda s: (s.position_y, s.position_x)):
+            if step.step_type == "load_excel" and (step.config or {}).get("file_ref"):
+                ref = step.config["file_ref"]
+                break
+    if not ref:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no workbook referenced by this flow")
+
+    path = ref if os.path.isabs(ref) else os.path.join(_files_dir(), os.path.basename(ref))
+    if not os.path.exists(path):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"workbook not found: {ref}")
+
+    with open(path, "rb") as fh:
+        sheets = read_workbook(fh.read(), os.path.basename(path))
+
+    names = list(sheets.keys())
+    active = sheet if sheet in sheets else names[0]
+    rows = sheets.get(active, [])
+    columns = list(rows[0].keys()) if rows else []
+
+    return {"data": {
+        "file_ref": os.path.basename(path),
+        "sheets": [
+            {"name": name, "rows": len(data), "columns": list(data[0].keys()) if data else []}
+            for name, data in sheets.items()
+        ],
+        "active": active,
+        "total": len(rows),
+        "offset": offset,
+        "limit": limit,
+        "columns": columns,
+        "column_meta": [
+            {"name": name, "type": _infer_column_type([r.get(name) for r in rows[:200]])}
+            for name in columns
+        ],
+        "rows": rows[offset: offset + limit],
+    }}
+
 @router.post("/workpapers/{wp_id}/upload")
 async def upload_workbook(
     wp_id: str, file: UploadFile = File(...), db: AsyncSession = Depends(get_db)
@@ -482,7 +537,8 @@ async def export_workpaper(
     if table is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "no tabular output to export")
 
-    data = write_workbook([("Results", table.data)], title=wp.name)
+    live = (table.meta or {}).get("derived_columns") or None
+    data = write_workbook([("Results", table.data)], title=wp.name, live_formulas=live)
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

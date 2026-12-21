@@ -188,7 +188,15 @@ class FormulaStep(StepType):
             merged = dict(row)
             merged[target] = round(value, 4) if isinstance(value, float) else value
             out.append(merged)
-        return {"data": StepOutput("data", "table", out, len(out), {"blank_results": failures})}
+
+        # Lineage: downstream export can turn this back into a live Excel formula.
+        derived = {
+            **{k: v for outs in ctx.inputs.values() for o in outs
+               for k, v in (o.metadata.get("derived_columns") or {}).items()},
+            target: expression,
+        }
+        return {"data": StepOutput("data", "table", out, len(out),
+                                   {"blank_results": failures, "derived_columns": derived})}
 
 
 class AiClassifyStep(StepType):

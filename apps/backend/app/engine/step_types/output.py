@@ -102,8 +102,12 @@ class ValidateStep(StepType):
                 "validation failed: " + ", ".join(f"{r['field']} ({r['check']}, {r['failures']} rows)" for r in failed)
             )
 
+        derived = {k: v for outs in ctx.inputs.values() for o in outs
+                   for k, v in (o.metadata.get("derived_columns") or {}).items()}
+
         return {
-            "data": StepOutput("data", "table", rows, len(rows)),
+            "data": StepOutput("data", "table", rows, len(rows),
+                               {"derived_columns": derived} if derived else {}),
             "report": StepOutput("report", "validation", report, len(report),
                                  {"passed": not failed}),
         }
@@ -123,6 +127,10 @@ class ExportExcelStep(StepType):
         "properties": {
             "sheet_name": {"type": "string"},
             "filename": {"type": "string"},
+            "live_formulas": {
+                "type": "boolean",
+                "description": "Write derived columns as real Excel formulas (recalculating)",
+            },
         },
     }
 
@@ -131,6 +139,11 @@ class ExportExcelStep(StepType):
         sheet_name = ctx.config.get("sheet_name") or "Output"
         filename = ctx.config.get("filename") or f"export-{uuid.uuid4().hex[:8]}.xlsx"
 
+        # Lineage carried down the DAG: which columns came from a formula.
+        derived = {k: v for outs in ctx.inputs.values() for o in outs
+                   for k, v in (o.metadata.get("derived_columns") or {}).items()}
+        use_live = ctx.config.get("live_formulas", True)
+
         blobs = {sheet_name: rows}
         # Pass through any other table outputs wired into this step.
         for key, outs in ctx.inputs.items():
@@ -138,7 +151,11 @@ class ExportExcelStep(StepType):
                 if out.data_type == "table" and key != "data":
                     blobs[key] = out.data or []
 
-        data = write_workbook(list(blobs.items()), title=filename)
+        data = write_workbook(
+            list(blobs.items()),
+            title=filename,
+            live_formulas=derived if use_live else None,
+        )
         os.makedirs(ctx.files_dir, exist_ok=True)
         path = os.path.join(ctx.files_dir, filename)
         with open(path, "wb") as fh:
@@ -147,7 +164,8 @@ class ExportExcelStep(StepType):
         return {
             "file": StepOutput(
                 "file", "file_ref", {"filename": filename, "path": path,
-                                     "bytes": len(data), "rows": len(rows)},
+                                     "bytes": len(data), "rows": len(rows),
+                                     "live_formulas": sorted(derived) if use_live else []},
                 len(rows),
             )
         }

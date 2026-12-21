@@ -60,6 +60,24 @@ export interface StepOutputPayload {
   outputs: { key: string; type: string; rows: number }[]
 }
 
+export interface WorkbookSheet {
+  name: string
+  rows: number
+  columns: string[]
+}
+
+export interface WorkbookPayload {
+  file_ref: string
+  sheets: WorkbookSheet[]
+  active: string
+  total: number
+  offset: number
+  limit: number
+  columns: string[]
+  column_meta: ColumnMeta[]
+  rows: Record<string, unknown>[]
+}
+
 export interface WorkpaperSummary {
   id: string
   name: string
@@ -120,6 +138,18 @@ export const flowApi = {
     return call<StepOutputPayload>(
       `/workpapers/${wpId}/steps/${stepId}/output${qs ? `?${qs}` : ''}`,
     )
+  },
+  workbook: (
+    wpId: string,
+    opts: { fileRef?: string; sheet?: string; offset?: number; limit?: number } = {},
+  ) => {
+    const params = new URLSearchParams()
+    if (opts.fileRef) params.set('file_ref', opts.fileRef)
+    if (opts.sheet) params.set('sheet', opts.sheet)
+    if (opts.offset) params.set('offset', String(opts.offset))
+    if (opts.limit) params.set('limit', String(opts.limit))
+    const qs = params.toString()
+    return call<WorkbookPayload>(`/workpapers/${wpId}/workbook${qs ? `?${qs}` : ''}`)
   },
   createDemo: () => call<{ id: string }>('/demo', { method: 'POST' }),
   upload: (wpId: string, file: File) => {

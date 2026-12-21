@@ -10,7 +10,7 @@ ROUND(x, n) / ABS(x) / MIN(a, b) / MAX(a, b) / IF(cond, a, b).
 
 import ast
 import re
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 _ALLOWED_FUNCS = {"ROUND", "ABS", "MIN", "MAX", "IF", "SUM"}
 _REF = re.compile(r"\{([^{}]+)\}")
@@ -123,3 +123,65 @@ def evaluate(expression: str, row: Dict[str, Any]) -> Any:
     tree, mapping = compile_formula(expression)
     values = {alias: row.get(column) for alias, column in mapping.items()}
     return _eval(tree, values)
+
+
+# ── Excel translation ────────────────────────────────────────────────────────
+# Turns the same expression into a real Excel formula string, so an exported
+# workbook recalculates when someone edits an input cell. This is the honest fix
+# for "the export contains dead values": formula-derived columns become formulas.
+
+def _col_letter(index: int) -> str:
+    letter = ""
+    idx = index
+    while idx >= 0:
+        letter = chr(65 + idx % 26) + letter
+        idx = idx // 26 - 1
+    return letter
+
+
+_EXCEL_OP = {
+    ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Pow: "^",
+    ast.Gt: ">", ast.Lt: "<", ast.GtE: ">=", ast.LtE: "<=", ast.Eq: "=", ast.NotEq: "<>",
+}
+
+
+def _to_excel_node(node: ast.AST, mapping: Dict[str, str], columns: List[str], row: int) -> str:
+    if isinstance(node, ast.Expression):
+        return _to_excel_node(node.body, mapping, columns, row)
+    if isinstance(node, ast.Constant):
+        value = node.value
+        if isinstance(value, bool):
+            return "TRUE" if value else "FALSE"
+        return repr(value) if isinstance(value, (int, float)) else f'"{value}"'
+    if isinstance(node, ast.Name):
+        column = mapping.get(node.id)
+        if column is None or column not in columns:
+            raise FormulaError(f"column '{column}' is not in the exported table")
+        return f"{_col_letter(columns.index(column))}{row}"
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return f"-{_to_excel_node(node.operand, mapping, columns, row)}"
+    if isinstance(node, ast.BinOp):
+        op = _EXCEL_OP.get(type(node.op))
+        if op is None:
+            raise FormulaError("unsupported operator for Excel export")
+        return (f"({_to_excel_node(node.left, mapping, columns, row)}"
+                f"{op}{_to_excel_node(node.right, mapping, columns, row)})")
+    if isinstance(node, ast.Compare):
+        op = _EXCEL_OP.get(type(node.ops[0]))
+        if op is None:
+            raise FormulaError("unsupported comparison for Excel export")
+        return (f"({_to_excel_node(node.left, mapping, columns, row)}"
+                f"{op}{_to_excel_node(node.comparators[0], mapping, columns, row)})")
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        name = node.func.id.upper()
+        if name not in _ALLOWED_FUNCS:
+            raise FormulaError(f"{name}() has no Excel equivalent")
+        args = ",".join(_to_excel_node(a, mapping, columns, row) for a in node.args)
+        return f"{name}({args})"
+    raise FormulaError(f"cannot translate {type(node).__name__} to Excel")
+
+
+def to_excel(expression: str, columns: List[str], row: int = 2) -> str:
+    """Return an Excel formula (without the leading '=') for one data row."""
+    tree, mapping = compile_formula(expression)
+    return "=" + _to_excel_node(tree, mapping, columns, row)

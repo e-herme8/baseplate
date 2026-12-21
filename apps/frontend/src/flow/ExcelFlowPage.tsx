@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactFlow, {
   Background,
   Controls,
@@ -27,6 +27,47 @@ export default function ExcelFlowPage() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
+
+  // Split between canvas and spreadsheet preview. Users managing multi-sheet
+  // workbooks need the grid big; the canvas still needs to stay visible.
+  // Canvas height in px (deterministic — % flex-basis does not resolve reliably
+  // inside a stretched grid cell). The preview takes the rest.
+  const [canvasPx, setCanvasPx] = useState(240)
+  const [dragging, setDragging] = useState(false)
+  const splitRef = useRef<HTMLDivElement | null>(null)
+
+  // On small screens a fixed 240px canvas can eat the whole card. Clamp it to
+  // 45% of the available height whenever the container resizes.
+  useEffect(() => {
+    const box = splitRef.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const clamp = () => {
+      const available = box.getBoundingClientRect().height
+      const max = Math.max(120, Math.round(available * 0.5))
+      setCanvasPx((px) => Math.min(px, max))
+    }
+    clamp()
+    const observer = new ResizeObserver(clamp)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!dragging) return
+    const onMove = (event: MouseEvent) => {
+      const box = splitRef.current?.getBoundingClientRect()
+      if (!box) return
+      const next = event.clientY - box.top - 44 // toolbar height
+      setCanvasPx(Math.min(Math.max(120, next), Math.max(200, box.height - 200)))
+    }
+    const onUp = () => setDragging(false)
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [dragging])
 
   const refreshList = useCallback(async () => {
     setWorkpapers(await flowApi.list())
@@ -253,14 +294,28 @@ export default function ExcelFlowPage() {
       </div>
 
       {/* ── canvas ── */}
-      <div className="card" style={{ padding: 0, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <div className="row" style={{ padding: 10, borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-          <button className="btn" onClick={runAll} disabled={busy || !active}>▶ Run</button>
+      <div
+        ref={splitRef}
+        className="card"
+        style={{
+          padding: 0, position: 'relative', overflow: 'hidden',
+          display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            padding: '4px 8px', flex: '0 0 auto',
+            borderBottom: '1px solid rgba(255,255,255,0.07)',
+            flexWrap: 'nowrap', overflow: 'hidden',
+          }}
+        >
+          <button className="btn" onClick={runAll} disabled={busy || !active} style={{ padding: '5px 12px' }}>▶ Run</button>
           <button className="btn ghost" onClick={() => active && flowApi.run(active.id, true).then(() => loadWorkpaper(active.id))} disabled={busy || !active}>
-            force
+            ⟳
           </button>
           <label className="btn ghost" style={{ cursor: 'pointer' }}>
-            Upload xlsx
+            ⬆ xlsx
             <input
               type="file"
               accept=".xlsx,.xlsm,.csv"
@@ -272,13 +327,45 @@ export default function ExcelFlowPage() {
             />
           </label>
           {active && (
-            <a className="btn ghost" href={flowApi.exportUrl(active.id)}>Export xlsx</a>
+            <a className="btn ghost" href={flowApi.exportUrl(active.id)}>⬇ xlsx</a>
           )}
-          <a className="btn ghost" href={flowApi.demoWorkbookUrl}>Demo workbook</a>
+          <a className="btn ghost" href={flowApi.demoWorkbookUrl}>demo file</a>
+          <span style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.12)', margin: '0 4px' }} />
+          <button
+            className="btn ghost"
+            title="Make the spreadsheet bigger"
+            style={{ padding: '4px 8px' }}
+            onClick={() => setCanvasPx((px) => Math.max(120, px - 120))}
+          >
+            ⤢ preview
+          </button>
+          <button
+            className="btn ghost"
+            title="Reset split"
+            style={{ padding: '4px 8px' }}
+            onClick={() => setCanvasPx(240)}
+          >
+            ⇕
+          </button>
+          <button
+            className="btn ghost"
+            title="Focus the spreadsheet (collapse the canvas)"
+            style={{ padding: '4px 8px' }}
+            onClick={() => setCanvasPx((px) => (px <= 130 ? 240 : 120))}
+          >
+            {canvasPx <= 130 ? '⇱ canvas' : '⛶ grid'}
+          </button>
           {message && <span className="muted" style={{ marginLeft: 'auto' }}>{message}</span>}
         </div>
 
-        <div style={{ flex: selected ? '0 0 46%' : '1 1 auto', minHeight: 160 }}>
+        <div
+          style={{
+            flex: selected ? '0 0 auto' : '1 1 auto',
+            height: selected ? canvasPx : undefined,
+            minHeight: 120,
+            transition: dragging ? 'none' : 'height 0.15s ease',
+          }}
+        >
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -300,13 +387,32 @@ export default function ExcelFlowPage() {
 
         {selected && active && (
           <div
+            onMouseDown={() => setDragging(true)}
+            title="Drag to resize the preview"
+            style={{
+              height: 8,
+              cursor: 'row-resize',
+              background: dragging ? 'var(--accent)' : 'rgba(255,255,255,0.07)',
+              borderTop: '1px solid rgba(0,0,0,0.35)',
+              flex: '0 0 auto',
+              position: 'relative',
+            }}
+          >
+            <div style={{ position: 'absolute', left: '50%', top: 2, width: 46, height: 3, marginLeft: -23, borderRadius: 2, background: 'rgba(255,255,255,0.28)' }} />
+          </div>
+        )}
+
+        {selected && active && (
+          <div
             style={{
               flex: '1 1 auto',
               minHeight: 0,
-              overflowY: 'auto',
-              borderTop: '1px solid rgba(255,255,255,0.10)',
+              overflow: 'hidden',
               padding: '0 12px 10px',
               background: 'var(--ink-800)',
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative',
             }}
           >
             <ExcelPreview

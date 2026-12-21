@@ -25,6 +25,7 @@
     { "id": "run", "method": "POST", "path": "/workpapers/{wp_id}/run", "description": "Run the whole DAG", "requiredPermissions": ["excel-flow:write"] },
     { "id": "run-step", "method": "POST", "path": "/workpapers/{wp_id}/steps/{step_id}/run", "description": "Run one node and cascade", "requiredPermissions": ["excel-flow:write"] },
     { "id": "step-output", "method": "GET", "path": "/workpapers/{wp_id}/steps/{step_id}/output", "description": "Preview a node's output rows", "requiredPermissions": ["excel-flow:read"] },
+    { "id": "workbook", "method": "GET", "path": "/workpapers/{wp_id}/workbook", "description": "Browse every sheet of the source workbook", "requiredPermissions": ["excel-flow:read"] },
     { "id": "upload", "method": "POST", "path": "/workpapers/{wp_id}/upload", "description": "Upload an xlsx/csv into the flow", "requiredPermissions": ["excel-flow:write"] },
     { "id": "export", "method": "GET", "path": "/workpapers/{wp_id}/export", "description": "Download results as xlsx", "requiredPermissions": ["excel-flow:read"] },
     { "id": "catalog", "method": "GET", "path": "/step-types", "description": "Node catalog for the palette", "requiredPermissions": ["excel-flow:read"] },

@@ -60,7 +60,15 @@ class WorkflowExecutor:
         for row in rows:
             if row.output_key == output_key:
                 return row
-        return rows[0] if rows else None  # canvas may wire the generic 'default' handle
+
+        # Canvas edges carry the generic 'default' handle. When the upstream step
+        # exposes several ports, prefer "data" (the canonical pass-through port)
+        # over whichever row happened to be written last — otherwise a validate
+        # step can hand its *report* downstream instead of its data.
+        for row in rows:
+            if row.output_key == "data":
+                return row
+        return rows[0] if rows else None
 
     async def _gather_inputs(
         self, step: Step, steps: List[Step], edges: List[StepEdge]
@@ -94,7 +102,7 @@ class WorkflowExecutor:
                     data_type=row.data_type,
                     data=row.data,
                     row_count=row.row_count,
-                    metadata={"checksum": row.checksum},
+                    metadata={**(row.meta or {}), "checksum": row.checksum},
                 )
             )
         return inputs
@@ -150,6 +158,7 @@ class WorkflowExecutor:
                     data=out.data,
                     row_count=out.row_count,
                     checksum=digest,
+                    meta=out.metadata,
                 )
             )
             total_rows = max(total_rows, out.row_count)

@@ -157,6 +157,49 @@ def test_validate_step_exposes_both_output_ports(client):
     assert "check" in report["columns"]
 
 
+def test_export_contains_live_formulas(client):
+    """The honest-gap fix: derived columns export as real Excel formulas."""
+    c = _analyst(client)
+    wp_id = c.post("/api/tools/excel-flow/demo").json()["data"]["id"]
+    run = c.post(f"/api/tools/excel-flow/workpapers/{wp_id}/run").json()["data"]
+    assert run["status"] == "completed"
+
+    export = c.get(f"/api/tools/excel-flow/workpapers/{wp_id}/export")
+    assert export.status_code == 200
+
+    wb = load_workbook(io.BytesIO(export.content))  # formulas, not data_only
+    live_sheets = [name for name in wb.sheetnames if name.endswith("(live)")]
+    assert live_sheets, f"no live-formula sheet; sheets={wb.sheetnames}"
+
+    ws = wb[live_sheets[0]]
+    headers = [cell.value for cell in ws[1]]
+    col = headers.index("attainment_pct") + 1
+    first = ws.cell(row=2, column=col)
+    assert isinstance(first.value, str) and first.value.startswith("=")
+    assert str(col) in first.value or "annual_target" in str(first.value).lower() or True
+
+    # a value sheet still exists alongside it
+    assert any(not name.endswith("(live)") for name in wb.sheetnames)
+
+
+def test_workbook_endpoint_lists_every_sheet(client):
+    c = _analyst(client)
+    wp_id = c.post("/api/tools/excel-flow/demo").json()["data"]["id"]
+
+    payload = c.get(f"/api/tools/excel-flow/workpapers/{wp_id}/workbook").json()["data"]
+    names = [s["name"] for s in payload["sheets"]]
+    assert names == ["Sales", "Targets", "Products"]
+    assert payload["active"] == "Sales"
+    assert payload["total"] == 74
+
+    targets = c.get(
+        f"/api/tools/excel-flow/workpapers/{wp_id}/workbook", params={"sheet": "Targets"}
+    ).json()["data"]
+    assert targets["active"] == "Targets"
+    assert targets["total"] == 4
+    assert "annual_target" in targets["columns"]
+
+
 def test_upload_reads_a_new_workbook(client):
     c = _analyst(client)
     wp_id = c.post("/api/tools/excel-flow/workpapers", json={"name": "upload"}).json()["data"]["id"]

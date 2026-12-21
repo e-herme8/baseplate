@@ -14,6 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.config import settings
+from app.infrastructure.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class Base(DeclarativeBase):
@@ -125,6 +128,15 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    # create_all() never alters an existing table, so a model that gained a
+    # column would break every pre-existing dev database. Additive columns get
+    # patched in here (drops/renames still belong to Alembic).
+    from app.infrastructure.db_migrate import sync_additive_columns
+
+    applied = await sync_additive_columns(engine)
+    if applied:
+        logger.warning("dev schema upgraded", extra={"statements": applied})
 
     from sqlalchemy import select
 

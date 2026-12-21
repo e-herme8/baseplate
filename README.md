@@ -225,6 +225,23 @@ The demo workbook ships in `apps/backend/samples/demo-sales.xlsx` — open it in
 Excel, edit real numbers, upload it through the canvas, re-run. The DAG does not
 care where the rows came from.
 
+### Schema changes during development
+
+`create_all()` creates missing tables but never alters existing ones. So that a
+`git pull` which adds a column doesn't break your local database, startup runs
+`sync_additive_columns()` (`app/infrastructure/db_migrate.py`):
+
+```
+ALTER TABLE wp_step_outputs ADD COLUMN meta JSON
+```
+
+It only ever **adds** columns — drops, renames and retypes still belong to
+Alembic (see `docs/PRODUCTION_NOTES.md`). If you want a clean slate anyway:
+
+```bash
+make reset-db     # deletes apps/backend/data/dev.db
+```
+
 ## SQLite vs Postgres
 
 | | SQLite (default) | Postgres |

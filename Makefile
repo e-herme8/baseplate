@@ -1,4 +1,4 @@
-.PHONY: install dev backend frontend test build up down clean new-tool psql
+.PHONY: install dev backend frontend test build up down clean reset-db new-tool psql
 
 install:  ## install backend + frontend deps
 	cd apps/backend && uv sync
@@ -27,6 +27,10 @@ up:  ## docker compose stack
 
 down:
 	docker compose down -v
+
+reset-db:  ## wipe the dev database and re-seed on next start
+	rm -f apps/backend/data/dev.db
+	@echo "dev.db removed — next 'make backend' recreates and re-seeds it"
 
 clean:
 	rm -rf apps/backend/data apps/frontend/dist node_modules apps/frontend/node_modules

@@ -11,23 +11,16 @@ import ReactFlow, {
 } from 'reactflow'
 import 'reactflow/dist/style.css'
 import { flowApi, type StepTypeSpec, type Workpaper, type WorkpaperSummary } from './api'
+import ExcelPreview from './ExcelPreview'
 import StepNode from './StepNode'
 
 const nodeTypes = { step: StepNode }
-
-interface SelectedOutput {
-  columns: string[]
-  rows: Record<string, unknown>[]
-  row_count: number
-  truncated: boolean
-}
 
 export default function ExcelFlowPage() {
   const [workpapers, setWorkpapers] = useState<WorkpaperSummary[]>([])
   const [active, setActive] = useState<Workpaper | null>(null)
   const [catalog, setCatalog] = useState<StepTypeSpec[]>([])
   const [selected, setSelected] = useState<string | null>(null)
-  const [output, setOutput] = useState<SelectedOutput | null>(null)
   const [configDraft, setConfigDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -85,19 +78,10 @@ export default function ExcelFlowPage() {
   )
 
   const onSelectNode = useCallback(
-    async (node: Node) => {
+    (node: Node) => {
       setSelected(node.id)
       const step = active?.steps.find((s) => s.id === node.id)
       setConfigDraft(JSON.stringify(step?.config ?? {}, null, 2))
-      setOutput(null)
-      if (active && step && step.status === 'done') {
-        try {
-          const data = await flowApi.output(active.id, step.id)
-          setOutput(data)
-        } catch {
-          setOutput(null)
-        }
-      }
     },
     [active],
   )
@@ -269,7 +253,7 @@ export default function ExcelFlowPage() {
       </div>
 
       {/* ── canvas ── */}
-      <div className="card" style={{ padding: 0, position: 'relative', overflow: 'hidden' }}>
+      <div className="card" style={{ padding: 0, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <div className="row" style={{ padding: 10, borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
           <button className="btn" onClick={runAll} disabled={busy || !active}>▶ Run</button>
           <button className="btn ghost" onClick={() => active && flowApi.run(active.id, true).then(() => loadWorkpaper(active.id))} disabled={busy || !active}>
@@ -294,7 +278,7 @@ export default function ExcelFlowPage() {
           {message && <span className="muted" style={{ marginLeft: 'auto' }}>{message}</span>}
         </div>
 
-        <div style={{ height: 'calc(100% - 48px)' }}>
+        <div style={{ flex: selected ? '0 0 46%' : '1 1 auto', minHeight: 160 }}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -302,7 +286,7 @@ export default function ExcelFlowPage() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
-            onNodeClick={(_e, node) => void onSelectNode(node)}
+            onNodeClick={(_e, node) => onSelectNode(node)}
             onNodeDragStop={onNodeDragStop}
             fitView
             proOptions={{ hideAttribution: true }}
@@ -313,11 +297,30 @@ export default function ExcelFlowPage() {
             <MiniMap pannable zoomable style={{ background: 'var(--ink-800)' }} />
           </ReactFlow>
         </div>
+
+        {selected && active && (
+          <div
+            style={{
+              flex: '1 1 auto',
+              minHeight: 0,
+              overflowY: 'auto',
+              borderTop: '1px solid rgba(255,255,255,0.10)',
+              padding: '0 12px 10px',
+              background: 'var(--ink-800)',
+            }}
+          >
+            <ExcelPreview
+              wpId={active.id}
+              stepId={selected}
+              stepName={active.steps.find((s) => s.id === selected)?.name ?? 'Node'}
+            />
+          </div>
+        )}
       </div>
 
       {/* ── inspector ── */}
       <div className="card" style={{ overflowY: 'auto' }}>
-        {!selected && <p className="muted">Select a node to edit its config and see its output.</p>}
+        {!selected && <p className="muted">Select a node to edit its config. Its spreadsheet preview opens under the canvas.</p>}
 
         {selected && (
           <>
@@ -343,26 +346,6 @@ export default function ExcelFlowPage() {
               <span className="muted" style={{ fontSize: 10 }}>saving marks downstream stale</span>
             </div>
 
-            {output && output.columns.length > 0 && (
-              <div style={{ marginTop: 16 }}>
-                <h2>Output — {output.row_count} rows</h2>
-                <div style={{ overflowX: 'auto', maxHeight: 240 }}>
-                  <table>
-                    <thead>
-                      <tr>{output.columns.map((c) => <th key={c}>{c}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {output.rows.slice(0, 12).map((row, i) => (
-                        <tr key={i}>
-                          {output.columns.map((c) => <td key={c}>{String(row[c] ?? '')}</td>)}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {output.truncated && <p className="muted">showing first 12 of {output.row_count}</p>}
-              </div>
-            )}
           </>
         )}
       </div>

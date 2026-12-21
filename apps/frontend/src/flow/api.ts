@@ -41,6 +41,25 @@ export interface Workpaper {
   edges: WpEdge[]
 }
 
+export interface ColumnMeta {
+  name: string
+  type: 'number' | 'text' | 'date' | 'empty'
+}
+
+export interface StepOutputPayload {
+  status: string
+  active_key: string | null
+  data_type: string
+  non_tabular: unknown
+  total: number
+  offset: number
+  limit: number
+  columns: string[]
+  column_meta: ColumnMeta[]
+  rows: Record<string, unknown>[]
+  outputs: { key: string; type: string; rows: number }[]
+}
+
 export interface WorkpaperSummary {
   id: string
   name: string
@@ -88,15 +107,20 @@ export const flowApi = {
       `/workpapers/${wpId}/run?force=${force}`,
       { method: 'POST' },
     ),
-  output: (wpId: string, stepId: string) =>
-    call<{
-      status: string
-      columns: string[]
-      rows: Record<string, unknown>[]
-      row_count: number
-      truncated: boolean
-      outputs: { key: string; type: string; rows: number }[]
-    }>(`/workpapers/${wpId}/steps/${stepId}/output`),
+  output: (
+    wpId: string,
+    stepId: string,
+    opts: { outputKey?: string; offset?: number; limit?: number } = {},
+  ) => {
+    const params = new URLSearchParams()
+    if (opts.outputKey) params.set('output_key', opts.outputKey)
+    if (opts.offset) params.set('offset', String(opts.offset))
+    if (opts.limit) params.set('limit', String(opts.limit))
+    const qs = params.toString()
+    return call<StepOutputPayload>(
+      `/workpapers/${wpId}/steps/${stepId}/output${qs ? `?${qs}` : ''}`,
+    )
+  },
   createDemo: () => call<{ id: string }>('/demo', { method: 'POST' }),
   upload: (wpId: string, file: File) => {
     const form = new FormData()

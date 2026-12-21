@@ -5,6 +5,7 @@ from manifest.json. Nothing in this file does any of that.
 """
 
 import os
+import re
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -324,13 +325,61 @@ async def run_single_step(
     return {"data": result}
 
 
+def _infer_column_type(values: List[Any]) -> str:
+    """Classify a column so the grid can align numbers and right-size cells."""
+    sample = [v for v in values if v not in (None, "")][:200]
+    if not sample:
+        return "empty"
+
+    def is_number(v: Any) -> bool:
+        if isinstance(v, bool):
+            return False
+        if isinstance(v, (int, float)):
+            return True
+        try:
+            float(str(v).replace(",", ""))
+            return True
+        except (TypeError, ValueError):
+            return False
+
+    if all(is_number(v) for v in sample):
+        return "number"
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in sample):
+        return "number"
+    text = [str(v) for v in sample]
+    if all(re.fullmatch(r"\d{4}-\d{2}-\d{2}([ T].*)?", t) for t in text):
+        return "date"
+    if all(re.fullmatch(r"[-+]?\d{1,3}(,\d{3})*(\.\d+)?%?", t) or _looks_numeric(t) for t in text):
+        return "number"
+    return "text"
+
+
+def _looks_numeric(text: str) -> bool:
+    try:
+        float(text.replace(",", "").rstrip("%"))
+        return True
+    except ValueError:
+        return False
+
+
 @router.get("/workpapers/{wp_id}/steps/{step_id}/output")
 async def step_output(
-    wp_id: str, step_id: str, limit: int = Query(default=100, le=1000),
+    wp_id: str,
+    step_id: str,
+    output_key: Optional[str] = Query(default=None),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=2000),
     db: AsyncSession = Depends(get_db),
 ):
+    """One node's output, paginated and typed for a spreadsheet-style preview.
+
+    Returns every output port the step produced (validate emits `data` + `report`,
+    for instance) so the UI can tab between them, plus per-column types so the
+    grid can right-align numbers and size date columns.
+    """
     wp = await _get_wp(db, wp_id)
     step = await _get_step(db, wp, step_id)
+
     result = await db.execute(
         select(StepOutputRow)
         .where(StepOutputRow.step_id == step.id)
@@ -338,19 +387,39 @@ async def step_output(
     )
     rows = result.scalars().all()
     if not rows:
-        return {"data": {"status": step.status, "outputs": [], "rows": [], "columns": []}}
+        return {"data": {"status": step.status, "outputs": [], "rows": [], "columns": [],
+                         "offset": 0, "total": 0, "active_key": None}}
 
-    latest = rows[0]
-    payload = latest.data if isinstance(latest.data, list) else []
+    ports = []
+    seen = set()
+    for row in rows:
+        if row.output_key in seen:
+            continue
+        seen.add(row.output_key)
+        ports.append({"key": row.output_key, "type": row.data_type, "rows": row.row_count})
+
+    active_key = output_key or ports[0]["key"]
+    active = next((r for r in rows if r.output_key == active_key), rows[0])
+
+    payload = active.data if isinstance(active.data, list) else []
+    columns = list(payload[0].keys()) if payload and isinstance(payload[0], dict) else []
+    column_meta = [
+        {"name": name, "type": _infer_column_type([r.get(name) for r in payload[:200]])}
+        for name in columns
+    ]
+
     return {"data": {
         "status": step.status,
-        "output_key": latest.output_key,
-        "data_type": latest.data_type,
-        "row_count": latest.row_count,
-        "columns": list(payload[0].keys()) if payload and isinstance(payload[0], dict) else [],
-        "rows": payload[:limit],
-        "truncated": len(payload) > limit,
-        "outputs": [{"key": r.output_key, "type": r.data_type, "rows": r.row_count} for r in rows[:6]],
+        "active_key": active_key,
+        "data_type": active.data_type,
+        "non_tabular": active.data if active.data_type in ("file_ref", "scalar") else None,
+        "total": len(payload),
+        "offset": offset,
+        "limit": limit,
+        "columns": columns,
+        "column_meta": column_meta,
+        "rows": payload[offset: offset + limit],
+        "outputs": ports,
     }}
 
 

@@ -39,7 +39,7 @@ def test_demo_runs_end_to_end(client):
     # the aggregate node must produce one row per region
     agg = next(s for s in detail["steps"] if s["step_type"] == "aggregate")
     out = c.get(f"/api/tools/excel-flow/workpapers/{wp_id}/steps/{agg['id']}/output").json()["data"]
-    assert out["row_count"] == 4
+    assert out["total"] == 4
     regions = {r["region"] for r in out["rows"]}
     assert regions == {"North", "South", "East", "West"}
     assert all(r["revenue"] > 0 for r in out["rows"])
@@ -104,6 +104,57 @@ def test_cycle_is_rejected(client):
                     json={"source_step_id": b["id"], "target_step_id": a["id"]})
     assert second.status_code == 400
     assert "cycle" in second.text.lower()
+
+
+def test_output_preview_is_paginated_and_typed(client):
+    c = _analyst(client)
+    wp_id = c.post("/api/tools/excel-flow/demo").json()["data"]["id"]
+    c.post(f"/api/tools/excel-flow/workpapers/{wp_id}/run")
+    detail = c.get(f"/api/tools/excel-flow/workpapers/{wp_id}").json()["data"]
+    agg = next(s for s in detail["steps"] if s["step_type"] == "aggregate")
+
+    page1 = c.get(
+        f"/api/tools/excel-flow/workpapers/{wp_id}/steps/{agg['id']}/output",
+        params={"offset": 0, "limit": 2},
+    ).json()["data"]
+    assert page1["total"] == 4
+    assert len(page1["rows"]) == 2
+    assert page1["offset"] == 0
+
+    # column typing drives right-alignment in the grid
+    types = {c["name"]: c["type"] for c in page1["column_meta"]}
+    assert types["region"] == "text"
+    assert types["revenue"] == "number"
+    assert types["orders"] == "number"
+
+    page2 = c.get(
+        f"/api/tools/excel-flow/workpapers/{wp_id}/steps/{agg['id']}/output",
+        params={"offset": 2, "limit": 2},
+    ).json()["data"]
+    assert len(page2["rows"]) == 2
+    assert page2["rows"] != page1["rows"]
+
+
+def test_validate_step_exposes_both_output_ports(client):
+    c = _analyst(client)
+    wp_id = c.post("/api/tools/excel-flow/demo").json()["data"]["id"]
+    c.post(f"/api/tools/excel-flow/workpapers/{wp_id}/run")
+    detail = c.get(f"/api/tools/excel-flow/workpapers/{wp_id}").json()["data"]
+    check = next(s for s in detail["steps"] if s["step_type"] == "validate")
+
+    payload = c.get(
+        f"/api/tools/excel-flow/workpapers/{wp_id}/steps/{check['id']}/output"
+    ).json()["data"]
+    keys = {o["key"] for o in payload["outputs"]}
+    assert {"data", "report"} <= keys
+
+    report = c.get(
+        f"/api/tools/excel-flow/workpapers/{wp_id}/steps/{check['id']}/output",
+        params={"output_key": "report"},
+    ).json()["data"]
+    assert report["active_key"] == "report"
+    assert report["total"] >= 3
+    assert "check" in report["columns"]
 
 
 def test_upload_reads_a_new_workbook(client):
